@@ -1,4 +1,4 @@
-# Projet Cycles thermiques - Groupe 02 : B. Matthieu, D. Loïc
+# Projet Cycles thermiques - Groupe 02 (B. Matthieu, D. Loïc)
 # Micro-cogénération domestique par ORC régénératif
 
 # États du cycle :
@@ -13,6 +13,7 @@
 
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
 from scipy.optimize import differential_evolution, brentq
 from CoolProp.CoolProp import PropsSI
 
@@ -607,6 +608,33 @@ def fig_destructions(liste, fichier):
     fig.savefig(fichier, dpi=150)
 
 
+def fig_cascade(etapes, fichier):
+    """Cascade de l'électricité nette : cycle de base, gain de chaque optimisation, total final.
+    etapes = [(nom, R, type)], type = 'total', 'cycle' (paramètres du cycle) ou 'machine'."""
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    couleurs = {'total': '#14213D', 'cycle': BLEU, 'machine': ORANGE}
+    niveau = 0
+    for i, (nom, P, kind) in enumerate(etapes):
+        if kind == 'total':
+            bas, haut, lab = 0, P, f"{P:.0f} W"
+        else:
+            bas, haut, lab = niveau, P, f"{P - niveau:+.0f} W"
+        ax.bar(i, haut - bas, bottom=bas, width=0.62, color=couleurs[kind])
+        ax.text(i, haut + 15, lab, ha='center', va='bottom', fontsize=9, fontweight='bold')
+        if i < len(etapes) - 1:                      # trait de liaison vers la barre suivante
+            ax.plot([i + 0.31, i + 0.69], [haut, haut], color='0.4', lw=0.8)
+        niveau = haut
+    ax.set_xticks(range(len(etapes)))
+    ax.set_xticklabels([e[0] for e in etapes], fontsize=8)
+    ax.set_ylim(0, max(e[1] for e in etapes) * 1.12)
+    ax.set_ylabel("Électricité nette [W]")
+    ax.grid(axis='x', visible=False)
+    ax.legend(handles=[Patch(color=BLEU, label="paramètres du cycle"), Patch(color=ORANGE, label="machine")],
+              fontsize=8, loc='upper left')
+    fig.tight_layout()
+    fig.savefig(fichier, dpi=150)
+
+
 # ---------------------------------------------------------------------------
 # 1. Validation sur l'expérience de l'article
 # ---------------------------------------------------------------------------
@@ -773,5 +801,12 @@ for nom, R in etapes:
           f"{R['eta_el']*100:6.1f}% {R['eta_ex']*100:6.1f}% {indicateurs_chp(R)['PES']*100:+6.1f}%")
     P_prec = R['P_E']
 print(f"  Gain total : {R_alt['P_E'] - R_dep['P_E']:+.0f} W ({(R_alt['P_E']/R_dep['P_E'] - 1)*100:+.0f} %)")
+
+fig_cascade([("Cycle\nde base", R_dep['P_E'], 'total'),
+             ("1. T_ev et\nsurchauffe", R_opt['P_E'], 'cycle'),
+             ("2. Régén.\nd'abord", R_o2['P_E'], 'cycle'),
+             ("3. Pincement\névap. 5 K", R_fin['P_E'], 'cycle'),
+             ("4. Alternateur\n0,90", R_alt['P_E'], 'machine'),
+             ("Final", R_alt['P_E'], 'total')], "cascade.png")
 
 # plt.show()
