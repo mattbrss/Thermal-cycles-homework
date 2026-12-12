@@ -534,7 +534,8 @@ def fig_sensibilites(fichier):
 
 def fig_optimum(fluide, R_opt, fichier):
     """eta_ex en fonction de T_ev : surchauffe minimale (2 K) et T4 = T_max."""
-    T_evs = np.arange(100, 136, 1) + K
+    t_PR = PropsSI('T', 'P', PR_max * R_opt['p_cd'], 'Q', 1, fluide)    # T_ev où PR = PR_max
+    T_evs = np.append(np.arange(100 + K, t_PR - 0.05, 0.5), t_PR - 0.05)  # jusqu'à la limite exacte
     fig, ax = plt.subplots(figsize=(7, 4.5))
     for lab, dt, c in (("surchauffe minimale (2 K)", lambda te: 2.0, BLEU),
                        (f"T4 = T_max = {t_max-K:.0f} °C", lambda te: t_max - te, ORANGE)):
@@ -545,8 +546,7 @@ def fig_optimum(fluide, R_opt, fichier):
             except Exception:
                 eta.append(np.nan)
         ax.plot(T_evs - K, eta, color=c, lw=2, label=lab)
-    t_PR = PropsSI('T', 'P', PR_max * R_opt['p_cd'], 'Q', 1, fluide) - K
-    ax.axvline(t_PR, color='0.3', ls='--', lw=1, label=f"limite PR = {PR_max}")
+    ax.axvline(t_PR - K, color='0.3', ls='--', lw=1, label=f"limite PR = {PR_max}")
     ax.plot(R_opt['t_ev'] - K, R_opt['eta_ex'] * 100, 'o', color='0.15', ms=5)
     ax.annotate(f"optimum : T_ev = {R_opt['t_ev']-K:.1f} °C, surchauffe = {R_opt['dt_sh']:.1f} K",
                 (R_opt['t_ev'] - K, R_opt['eta_ex'] * 100), xytext=(-20, -45), textcoords='offset points',
