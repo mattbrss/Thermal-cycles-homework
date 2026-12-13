@@ -28,6 +28,7 @@ pinch_evap          = 10
 pinch_preheater    = 10
 pinch_condenser     = 5
 pinch_regenerator     = 5
+fluid = 'R1233zd(E)'
 
 
 
@@ -48,7 +49,8 @@ params = {'T_ref':        T_ref,
           'pinch_regenerator':     pinch_regenerator,
           'T_win':        T_win,
           'T_wout':       T_wout,
-          'T_hot_in':     T_hot_in,}
+          'T_hot_in':     T_hot_in,
+          'fluid':        fluid}
 
 my_microCHP = microCHP(inputs, params, True)
 my_microCHP.evaluate()

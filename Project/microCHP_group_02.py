@@ -39,25 +39,28 @@ class microCHP:
         self.pinch_preheater = parameters['pinch_preheater']             # [K]  pinch temperature difference in the heat exchangers
         self.pinch_condenser = parameters['pinch_condenser']             # [K]  pinch temperature difference in the heat exchangers
         self.pinch_regenerator = parameters['pinch_regenerator']             # [K]  pinch temperature difference in the heat exchangers
+
+        self.fluid = parameters['fluid']             # [-]  working fluid
+
         self.display = display
 
-    def get_state(self, prop1_name, prop1_val, prop2_name, prop2_val, fluid='R1233zd(E)'):
+    def get_state(self, prop1_name, prop1_val, prop2_name, prop2_val):
         """
         Calcule p, T, h, s, x, e à partir de 2 propriétés d'état connues via CoolProp.
         """
-        p = CP.PropsSI('P', prop1_name, prop1_val, prop2_name, prop2_val, fluid)
-        T = CP.PropsSI('T', prop1_name, prop1_val, prop2_name, prop2_val, fluid)
-        h = CP.PropsSI('H', prop1_name, prop1_val, prop2_name, prop2_val, fluid)
-        s = CP.PropsSI('S', prop1_name, prop1_val, prop2_name, prop2_val, fluid)
+        p = CP.PropsSI('P', prop1_name, prop1_val, prop2_name, prop2_val, self.fluid)
+        T = CP.PropsSI('T', prop1_name, prop1_val, prop2_name, prop2_val, self.fluid)
+        h = CP.PropsSI('H', prop1_name, prop1_val, prop2_name, prop2_val, self.fluid)
+        s = CP.PropsSI('S', prop1_name, prop1_val, prop2_name, prop2_val, self.fluid)
         
         # Gestion du titre en vapeur (Q) : CoolProp renvoie -1 hors zone diphasique
-        q_raw = CP.PropsSI('Q', prop1_name, prop1_val, prop2_name, prop2_val, fluid)
+        q_raw = CP.PropsSI('Q', prop1_name, prop1_val, prop2_name, prop2_val, self.fluid)
         if 0.0 <= q_raw <= 1.0:
             x = q_raw
         else:
             x = np.nan  # ou None, ou laisser q_raw (-1) selon la convention de ton cours
-        self.h_0 = CP.PropsSI('H','T',self.T_ref,'P',self.p_ref,fluid)
-        self.s_0 = CP.PropsSI('S','T',self.T_ref,'P',self.p_ref,fluid)
+        self.h_0 = CP.PropsSI('H','T',self.T_ref,'P',self.p_ref,self.fluid)
+        self.s_0 = CP.PropsSI('S','T',self.T_ref,'P',self.p_ref,self.fluid)
         # Calcul de l'exergie physique spécifique : e = (h - h_0) - T_ref * (s - s_0)
         e = (h - self.h_0) - self.T_ref * (s - self.s_0)
 
@@ -66,7 +69,7 @@ class microCHP:
     def evaluate(self):
 
         # Pressure in the evaporator (equal to all other pressure between pump and turbine cause heat exchangers isobaric)
-        self.p_4 = CP.PropsSI('P','T',self.T_evap,'Q',1,'R1233zd(E)')
+        self.p_4 = CP.PropsSI('P','T',self.T_evap,'Q',1,self.fluid)
         self.p_2 = self.p_4
         self.p_2_star = self.p_4
         self.p_3 = self.p_4
@@ -82,12 +85,12 @@ class microCHP:
         nb_iter = 0
         while nb_iter < 100:
             previous_T_1 = self.T_1
-            self.h_1 = CP.PropsSI('H','T',self.T_1,'Q',0,'R1233zd(E)')
-            self.p_1 = CP.PropsSI('P','T',self.T_1,'Q',0,'R1233zd(E)')
+            self.h_1 = CP.PropsSI('H','T',self.T_1,'Q',0,self.fluid)
+            self.p_1 = CP.PropsSI('P','T',self.T_1,'Q',0,self.fluid)
 
             self.T_6 = self.T_2_star + self.pinch_regenerator
-            self.h_6 = CP.PropsSI('H','T',self.T_6,'P',self.p_1,'R1233zd(E)')
-            self.alpha = (CP.PropsSI('H','T',self.T_1,'Q',1,'R1233zd(E)')-self.h_1)/(self.h_6-self.h_1) # update alpha based on energy balance
+            self.h_6 = CP.PropsSI('H','T',self.T_6,'P',self.p_1,self.fluid)
+            self.alpha = (CP.PropsSI('H','T',self.T_1,'Q',1,self.fluid)-self.h_1)/(self.h_6-self.h_1) # update alpha based on energy balance
             self.T_1 = self.T_win + self.alpha * (self.T_wout - self.T_win) + self.pinch_condenser # update T_1 based on new alpha
             nb_iter += 1
             if abs(self.T_1 - previous_T_1) < 1e-6:
@@ -95,12 +98,12 @@ class microCHP:
         self.p_1, self.T_1, self.h_1, self.s_1, self.x_1, self.e_1 = self.get_state('P', self.p_1, 'Q', 0)
         self.p_6, self.T_6, self.h_6, self.s_6, self.x_6, self.e_6 = self.get_state('P', self.p_1, 'H', self.h_6)
         # state 2
-        v_1=1/CP.PropsSI('D','P',self.p_1,'Q', 0,'R1233zd(E)')
+        v_1=1/CP.PropsSI('D','P',self.p_1,'Q', 0,self.fluid)
         self.h_2 = self.h_1 + (((self.p_2 - self.p_1) * v_1)/self.eta_i_P)
         self.p_2, self.T_2, self.h_2, self.s_2, self.x_2, self.e_2 = self.get_state('P', self.p_2, 'H', self.h_2)
         # state 5 
         self.p_5 = self.p_1
-        h_5_is = CP.PropsSI('H','P',self.p_5,'S',self.s_4,'R1233zd(E)')
+        h_5_is = CP.PropsSI('H','P',self.p_5,'S',self.s_4,self.fluid)
         self.h_5 = self.h_4 - self.eta_is_T * (self.h_4 - h_5_is)
         self.p_5, self.T_5, self.h_5, self.s_5, self.x_5, self.e_5 = self.get_state('P', self.p_5, 'H', self.h_5)
         # state 3
@@ -119,13 +122,14 @@ class microCHP:
         self.DAT = self.p, self.T, self.h, self.s, self.x, self.e
 
         # Mass flow rates ------------------------------------------------------
-        self.m_dot = self.Q_heat / ((self.h_6 - self.h_1) * self.eta_boiler) # [kg/s]
+        self.m_dot = self.Q_heat / ((self.h_6 - self.h_1)) # [kg/s]
 
         # Work & Power ---------------------------------------------------------
         self.W_dot_turb = self.m_dot * (self.h_4 - self.h_5) # [W]
         self.W_dot_pump = self.m_dot * (self.h_2 - self.h_1) # [W]
         self.W_dot_tot  = self.W_dot_turb - self.W_dot_pump  # [W]
-        self.P_e        = self.W_dot_tot * self.eta_mec * self.eta_alternator      # [W] net electrical output
+        self.loss_water_pump = 45 # [W]
+        self.P_e        = (self.W_dot_tot * self.eta_mec * self.eta_alternator) -self.loss_water_pump       # [W] net electrical output
         # Heat transfer -------------------------------------------------------
         self.Q_dot_evap = self.m_dot * (self.h_4 - self.h_3) # [W]
         self.Q_dot_cond = self.m_dot * (self.h_6 - self.h_1) # [W]
@@ -156,14 +160,15 @@ class microCHP:
         alpha_Q = self.Q_II / self.Q_I
         self.PES = 1-(1/((alpha_E/eta_E_ref)+(alpha_Q/eta_Q_ref)))
         # Losses --------------------------------------------------------
-        self.loss_mec = self.W_dot_tot - self.P_e # [W]
+        self.loss_alternator = self.W_dot_tot * self.eta_mec - self.P_e # [W]
+        self.loss_mec = self.W_dot_tot - self.P_e - self.loss_alternator # [W]
         self.loss_conden = self.Q_II # [W]
         self.loss_rotex = self.E_dot_rot - self.W_dot_tot # [W]
         self.loss_condex = self.E_II # [W]
         self.loss_regex = self.E_dot_reg_hot - self.E_dot_reg_cold # [W]
 
-        self.closure = self.E_I - self.P_e - self.loss_mec - self.loss_rotex - self.loss_condex - self.loss_regex
-        
+        self.closure = self.E_I - self.P_e - self.loss_mec - self.loss_alternator - self.loss_rotex - self.loss_condex - self.loss_regex - self.loss_water_pump - self.loss_water_pump
+
         # --- Boucle primaire vapeur saturée à T_hot_in = 150°C ---
         p_hot    = CP.PropsSI('P', 'T', self.T_hot_in, 'Q', 1, 'Water')
         h_hot_in = CP.PropsSI('H', 'T', self.T_hot_in, 'Q', 1, 'Water')
@@ -188,7 +193,7 @@ class microCHP:
         self.loss_heatex = self.E_I_source - self.E_I # irréversibilité évaporateur + préchauffeur
         # ── Figures -----------------------------------------------------------
         if self.display:
-            fluid = 'R1233zd(E)'
+            fluid = self.fluid
 
             # 1. Cloche de saturation (fermée au point critique)
             T_c   = CP.PropsSI('Tcrit', fluid)
@@ -275,8 +280,8 @@ class microCHP:
             plt.tight_layout()
 
             # (3) Camembert énergétique (en kW)
-            names_en = ['Electrical power', 'Mechanical losses', 'Condenser heat']
-            vals_en  = [self.P_e, self.loss_mec, self.loss_conden]
+            names_en = ['Electrical power', 'Mechanical losses', 'Condenser heat', 'Alternator losses', 'Water pump losses']
+            vals_en  = [self.P_e, self.loss_mec, self.loss_conden, self.loss_alternator, self.loss_water_pump]
             self.fig_pie_en, ax = plt.subplots(figsize=(7, 6))
             ax.pie(vals_en,
                    labels=[f"{n}\n{v/1e3:.2f} kW" for n, v in zip(names_en, vals_en)],
@@ -284,9 +289,9 @@ class microCHP:
             ax.set_title(f'Energy balance : total input = {self.Q_I/1e3:.2f} kW')
 
             # (4) Camembert exergétique (en kW)
-            names_ex = ['Net power (P_e)', 'Mechanical losses', 'Condenser',
-                        'Turbine & pump', 'Regenerator']
-            vals_ex  = [self.P_e, self.loss_mec, self.loss_condex,
+            names_ex = ['Electrical power', 'Mechanical losses', 'Condenser', 'Alternator losses', 'Water pump losses',
+                        'Rotor losses', 'Regenerator']
+            vals_ex  = [self.P_e, self.loss_mec, self.loss_condex, self.loss_alternator,self.loss_water_pump,
                         self.loss_rotex, self.loss_regex]
             self.fig_pie_ex, ax = plt.subplots(figsize=(7, 6))
             ax.pie(vals_ex,
