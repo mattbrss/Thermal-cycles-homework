@@ -18,7 +18,6 @@ T_wout          = 273.15+55
 T_hot_in       = 273.15+150
 T_evap          = 273.15+120
 T_superheater   = 273.15+130
-T_2star         = 273.15+64.9
 eta_is_T        = 0.734
 eta_i_P         = 0.85
 eta_mec         = 0.87
@@ -37,7 +36,6 @@ params = {'T_ref':        T_ref,
           'p_ref':        p_ref,
           'T_evap':       T_evap,
           'T_superheater': T_superheater,
-          'T_2star':      T_2star,
           'eta_is_T':     eta_is_T,
           'eta_i_P':      eta_i_P,
           'eta_mec':      eta_mec,
@@ -77,5 +75,12 @@ for i, name in enumerate(state_names):
           f"{x:>10.3f} {e/1e3:>12.2f}")
 
 print("Closure :", my_microCHP.closure)
-
+# print primary cycle data
+print(f"Primary cycle data: Q_I = {my_microCHP.Q_I/1e3:.2f} kW, E_I = {my_microCHP.E_I/1e3:.2f} kW, W_dot_tot = {my_microCHP.W_dot_tot/1e3:.2f} kW, P_e = {my_microCHP.P_e/1e3:.2f} kW, Q_II = {my_microCHP.Q_II/1e3:.2f} kW, E_II = {my_microCHP.E_II/1e3:.2f} kW, E_Q = {my_microCHP.E_Q/1e3:.2f} kW")
+print(f"Losses: loss_heatex = {my_microCHP.loss_heatex/1e3:.2f} kW, loss_mec = {my_microCHP.loss_mec/1e3:.2f} kW, loss_alternator = {my_microCHP.loss_alternator/1e3:.2f} kW, loss_conden = {my_microCHP.loss_conden/1e3:.2f} kW, loss_rotex = {my_microCHP.loss_rotex/1e3:.2f} kW, loss_condex = {my_microCHP.loss_condex/1e3:.2f} kW, loss_regex = {my_microCHP.loss_regex/1e3:.2f} kW, loss_water_pump = {my_microCHP.loss_water_pump/1e3:.2f} kW")
+print(f"Efficiencies: eta_cyclen = {my_microCHP.eta_cyclen:.4f}, eta_cyclex = {my_microCHP.eta_cyclex:.4f}, eta_chpen = {my_microCHP.eta_chpen:.4f}, eta_chpex = {my_microCHP.eta_chpex:.4f}, eta_rotex = {my_microCHP.eta_rotex:.4f}, PES = {my_microCHP.PES:.4f}")
+print(f"Mechanical power: W_dot_turb = {my_microCHP.W_dot_turb/1e3:.2f} kW, W_dot_pump = {my_microCHP.W_dot_pump/1e3:.2f} kW, W_dot_tot = {my_microCHP.W_dot_tot/1e3:.2f} kW, W_dot_shaft = {my_microCHP.W_dot_shaft/1e3:.2f} kW")
+print(f"Exergy rates: E_dot_turb = {my_microCHP.E_dot_turb/1e3:.2f} kW, E_dot_pump = {my_microCHP.E_dot_pump/1e3:.2f} kW, E_dot_rot = {my_microCHP.E_dot_rot/1e3:.2f} kW, E_Q = {my_microCHP.E_Q/1e3:.2f} kW")
+# print primary cycle temperatures in °C
+print(f"Primary cycle temperatures: T_hot_in = {my_microCHP.T_hot_in-273.15:.2f} °C, T_hot_inter = {my_microCHP.T_hot_inter-273.15:.2f} °C, T_hot_out = {my_microCHP.T_hot_out-273.15:.2f} °C, T_1 = {my_microCHP.T_1-273.15:.2f} °C, T_2_star = {my_microCHP.T_2_star-273.15:.2f} °C")
 plt.show()
