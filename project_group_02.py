@@ -608,6 +608,47 @@ def fig_destructions(liste, fichier):
     fig.savefig(fichier, dpi=150)
 
 
+def fig_camemberts(liste, fichier):
+    """Répartition de l'exergie reçue E_in (produits et pertes), un camembert par cycle :
+    cycle de base en nuances de bleu, cycle optimisé en nuances de doré.
+    Les trois plus petits postes (pompes à eau, régénérateur, pompe ORC) sont regroupés."""
+    teintes = (["#0B2545", "#13315C", "#1F4E89", "#2B6CB0", "#5A8FD0", "#8DB3E2", "#BCD3EF", "#DDE8F6"],
+               ["#5C4300", "#7A5A00", "#9C7400", "#C29110", "#D4A017", "#E2BC4F", "#EDD58C", "#F6EAC4"])
+    petits = ("Pompes à eau", "Régénérateur", "Pompe ORC")
+    fig, axs = plt.subplots(1, len(liste), figsize=(7.5 * len(liste), 6.2))
+    for ax, (nom, R), couleurs in zip(np.atleast_1d(axs), liste, teintes):
+        parts = {"Exergie de la chaleur": R['E_Q'], "Électricité nette": R['P_E']}
+        for k, v in R['D'].items():
+            if k not in petits:
+                parts[k.replace(" (interne)", "")] = v
+        parts["Pompes + régénérateur"] = sum(R['D'][k] for k in petits)
+        noms, vals = list(parts), list(parts.values())
+        coins, _ = ax.pie(vals, colors=couleurs[:len(vals)], startangle=90, counterclock=False,
+                          wedgeprops=dict(edgecolor='white', linewidth=1.5))
+
+        # Étiquettes extérieures « nom / valeur », écartées verticalement pour ne pas se chevaucher
+        etiq = []
+        for c, n, v in zip(coins, noms, vals):
+            a = np.deg2rad((c.theta1 + c.theta2) / 2)
+            etiq.append([np.cos(a), np.sin(a), n, v])
+        for cote in (1, -1):
+            groupe = sorted([e for e in etiq if np.sign(e[0]) == cote or (e[0] == 0 and cote == 1)],
+                            key=lambda e: e[1])
+            y_txt = [1.25 * e[1] for e in groupe]
+            for i in range(1, len(y_txt)):                    # écart minimal entre deux étiquettes
+                y_txt[i] = max(y_txt[i], y_txt[i - 1] + 0.24)
+            for e, y in zip(groupe, y_txt):
+                ax.annotate(f"{e[2]}\n{e[3]:.0f} W ({e[3] / R['E_in'] * 100:.1f} %)", xy=(e[0], e[1]), xytext=(1.35 * cote, y),
+                            ha='left' if cote > 0 else 'right', va='center', fontsize=8,
+                            arrowprops=dict(arrowstyle='-', color='0.5', lw=0.7,
+                                            connectionstyle="angle,angleA=0,angleB=90"))
+        ax.set_title(f"{nom}\nE_in = {R['E_in']:.0f} W, eta_ex = {R['eta_ex']*100:.1f} %", fontsize=10, pad=30)
+        ax.set_xlim(-2.1, 2.1)
+        ax.set_ylim(-1.4, 1.75)
+    fig.tight_layout()
+    fig.savefig(fichier, dpi=150)
+
+
 def fig_cascade(etapes, fichier):
     """Cascade de l'électricité nette : cycle de base, gain de chaque optimisation, total final.
     etapes = [(nom, R, type)], type = 'total', 'cycle' (paramètres du cycle) ou 'machine'."""
@@ -784,6 +825,7 @@ ordre_schema = True
 liste = [("Cycle de base", R_dep), ("Conception finale", R_fin)]
 fig_Ts(liste, "Ts_comparaison.png")
 fig_destructions(liste, "destructions_comparaison.png")
+fig_camemberts(liste, "camemberts_exergie.png")
 
 # ---------------------------------------------------------------------------
 # 8. Résumé en cascade
