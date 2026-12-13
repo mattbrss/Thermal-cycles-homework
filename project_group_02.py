@@ -608,6 +608,31 @@ def fig_destructions(liste, fichier):
     fig.savefig(fichier, dpi=150)
 
 
+def camembert(ax, parts, couleurs, total, titre):
+    """Un camembert avec, pour chaque part, une étiquette extérieure « nom / valeur W (% du total) ».
+    Les étiquettes d'un même côté sont écartées verticalement pour ne pas se chevaucher."""
+    noms, vals = list(parts), list(parts.values())
+    coins, _ = ax.pie(vals, colors=couleurs, startangle=90, counterclock=False,
+                      wedgeprops=dict(edgecolor='white', linewidth=1.5))
+    etiq = []
+    for c, n, v in zip(coins, noms, vals):
+        a = np.deg2rad((c.theta1 + c.theta2) / 2)
+        etiq.append((np.cos(a), np.sin(a), n, v))
+    for cote in (1, -1):
+        groupe = sorted([e for e in etiq if (e[0] >= 0) == (cote > 0)], key=lambda e: e[1])
+        y_txt = [1.25 * e[1] for e in groupe]
+        for i in range(1, len(y_txt)):                        # écart minimal entre deux étiquettes
+            y_txt[i] = max(y_txt[i], y_txt[i - 1] + 0.24)
+        for (x, y, n, v), yt in zip(groupe, y_txt):
+            ax.annotate(f"{n}\n{v:.0f} W ({v / total * 100:.1f} %)", xy=(x, y), xytext=(1.35 * cote, yt),
+                        ha='left' if cote > 0 else 'right', va='center', fontsize=8,
+                        arrowprops=dict(arrowstyle='-', color='0.5', lw=0.7,
+                                        connectionstyle="angle,angleA=0,angleB=90"))
+    ax.set_title(titre, fontsize=10, pad=30)
+    ax.set_xlim(-2.1, 2.1)
+    ax.set_ylim(-1.4, 1.75)
+
+
 def fig_camemberts(liste, fichier):
     """Répartition de l'exergie reçue E_in (produits et pertes), un camembert par cycle :
     cycle de base en nuances de bleu, cycle optimisé en nuances de doré.
@@ -622,30 +647,34 @@ def fig_camemberts(liste, fichier):
             if k not in petits:
                 parts[k.replace(" (interne)", "")] = v
         parts["Pompes + régénérateur"] = sum(R['D'][k] for k in petits)
-        noms, vals = list(parts), list(parts.values())
-        coins, _ = ax.pie(vals, colors=couleurs[:len(vals)], startangle=90, counterclock=False,
-                          wedgeprops=dict(edgecolor='white', linewidth=1.5))
-
-        # Étiquettes extérieures « nom / valeur », écartées verticalement pour ne pas se chevaucher
-        etiq = []
-        for c, n, v in zip(coins, noms, vals):
-            a = np.deg2rad((c.theta1 + c.theta2) / 2)
-            etiq.append([np.cos(a), np.sin(a), n, v])
-        for cote in (1, -1):
-            groupe = sorted([e for e in etiq if np.sign(e[0]) == cote or (e[0] == 0 and cote == 1)],
-                            key=lambda e: e[1])
-            y_txt = [1.25 * e[1] for e in groupe]
-            for i in range(1, len(y_txt)):                    # écart minimal entre deux étiquettes
-                y_txt[i] = max(y_txt[i], y_txt[i - 1] + 0.24)
-            for e, y in zip(groupe, y_txt):
-                ax.annotate(f"{e[2]}\n{e[3]:.0f} W ({e[3] / R['E_in'] * 100:.1f} %)", xy=(e[0], e[1]), xytext=(1.35 * cote, y),
-                            ha='left' if cote > 0 else 'right', va='center', fontsize=8,
-                            arrowprops=dict(arrowstyle='-', color='0.5', lw=0.7,
-                                            connectionstyle="angle,angleA=0,angleB=90"))
-        ax.set_title(f"{nom}\nE_in = {R['E_in']:.0f} W, eta_ex = {R['eta_ex']*100:.1f} %", fontsize=10, pad=30)
-        ax.set_xlim(-2.1, 2.1)
-        ax.set_ylim(-1.4, 1.75)
+        camembert(ax, parts, couleurs[:len(parts)], R['E_in'],
+                  f"{nom}\nE_in = {R['E_in']:.0f} W, eta_ex = {R['eta_ex']*100:.1f} %")
     fig.tight_layout()
+    fig.savefig(fichier, dpi=150)
+
+
+def fig_bilans_camemberts(R, fichier):
+    """Bilans d'énergie et d'exergie du cycle de base en camemberts :
+    produits en nuances de bleu, pertes en nuances d'orange."""
+    bleus = ["#13315C", "#2B6CB0", "#8DB3E2"]
+    oranges = ["#8C2F0E", "#C4501F", "#DE7A4A", "#EBA07A", "#F3C3A6", "#F9E0D0"]
+    petits = ("Pompes à eau", "Régénérateur", "Pompe ORC")
+    energie = {"Chaleur utile": Q_heat, "Électricité nette": R['P_E'],
+               "Alternateur": (1 - eta_elme) * R['W_shaft'],
+               "Pertes mécaniques": R['W_exp'] - R['W_shaft'], "Pompes à eau": W_pompes_eau}
+    exergie = {"Exergie de la chaleur": R['E_Q'], "Électricité nette": R['P_E']}
+    for k, v in sorted(R['D'].items(), key=lambda kv: -kv[1]):
+        if k not in petits:
+            exergie[k.replace(" (interne)", "")] = v
+    exergie["Pompes + régénérateur"] = sum(R['D'][k] for k in petits)
+    fig, axs = plt.subplots(1, 2, figsize=(15, 6.2))
+    for ax, (nom, d, tot) in zip(axs, (("Énergie, Q_in", energie, R['Q_in']),
+                                       ("Exergie, E_in", exergie, R['E_in']))):
+        produits = [k for k in d if k in ("Chaleur utile", "Électricité nette", "Exergie de la chaleur")]
+        couleurs = bleus[:len(produits)] + oranges[:len(d) - len(produits)]
+        camembert(ax, d, couleurs, tot, f"{nom} = {tot / 1e3:.2f} kW")
+    fig.suptitle("Cycle de base : produits (bleu) et pertes (orange)")
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
     fig.savefig(fichier, dpi=150)
 
 
@@ -694,6 +723,7 @@ afficher_taille(R_dep)
 afficher_chp(R_dep)
 fig_TQ(R_dep, "TQ_depart.png", "Cycle de base")
 fig_bilans(R_dep, "bilans_depart.png")
+fig_bilans_camemberts(R_dep, "bilans_depart_camemberts.png")
 
 # ---------------------------------------------------------------------------
 # 3. Effet de l'ordre des échangeurs au même point
