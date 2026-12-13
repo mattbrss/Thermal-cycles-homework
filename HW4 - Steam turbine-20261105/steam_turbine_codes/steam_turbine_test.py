@@ -56,7 +56,6 @@ params = {'p_6':          p_6,
           'k_heat':       k_heat
           }
 
-print_states = True
 my_ST = steam_turbine(inputs, params, True)
 my_ST.evaluate()
 print(f"Flows rate : m_dot_tot = {my_ST.m_dot_tot:.3f} kg/s | m_dot_cond = {my_ST.m_dot_cond:.3f} kg/s")
