@@ -855,7 +855,7 @@ ordre_schema = True
 liste = [("Cycle de base", R_dep), ("Conception finale", R_fin)]
 fig_Ts(liste, "Ts_comparaison.png")
 fig_destructions(liste, "destructions_comparaison.png")
-fig_camemberts(liste, "camemberts_exergie.png")
+fig_camemberts([("Cycle de base", R_dep), ("Conception finale (opt. 1 à 4)", R_alt)], "camemberts_exergie.png")
 
 # ---------------------------------------------------------------------------
 # 8. Résumé en cascade
